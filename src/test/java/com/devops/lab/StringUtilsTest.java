@@ -22,8 +22,8 @@ public class StringUtilsTest {
     @Test public void emptyStringIsPalindrome() { assertTrue(strings.isPalindrome("")); }
     @Test(expected = IllegalArgumentException.class)
     public void palindromeNullThrowsException() { strings.isPalindrome(null); }
-    @Test public void countVowels() { assertEquals(3, strings.countVowels("education")); }
-    @Test public void countVowelsIgnoresCase() { assertEquals(2, strings.countVowels("OpenAI")); }
+    @Test public void countVowels() { assertEquals(5, strings.countVowels("education")); }
+    @Test public void countVowelsIgnoresCase() { assertEquals(4, strings.countVowels("OpenAI")); }
     @Test public void countVowelsInEmptyString() { assertEquals(0, strings.countVowels("")); }
     @Test(expected = IllegalArgumentException.class)
     public void countVowelsNullThrowsException() { strings.countVowels(null); }
