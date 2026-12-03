@@ -10,7 +10,7 @@ pipeline {
     environment {
         SONARQUBE_SERVER = 'SonarQube-Server'
         SONAR_PROJECT_KEY = 'devops-webapp'
-        TOMCAT_URL = 'http://TOMCAT_PRIVATE_IP:8080'
+        TOMCAT_URL = 'http://172.31.22.130:8080'
         TOMCAT_CONTEXT = '/devops-webapp'
     }
 
@@ -54,10 +54,10 @@ pipeline {
         }
 
         stage('6 - Deploy to Tomcat 10') {
-            when { branch 'main' }
+            when { branch 'master' }
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'tomcat-manager',
+                    credentialsId: 'df353169-ed85-4948-bdbd-07373ffa4504',
                     usernameVariable: 'TOMCAT_USER',
                     passwordVariable: 'TOMCAT_PASSWORD'
                 )]) {
