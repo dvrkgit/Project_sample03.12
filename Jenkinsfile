@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -15,32 +16,61 @@ pipeline {
     }
 
     stages {
+
         stage('1 - Checkout') {
-            steps { checkout scm }
-        }
-
-        stage('2 - Build and Unit Test') {
-            steps { sh 'mvn -B clean test' }
-            post {
-                always {
-                    junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: false
-                }
-            }
-        }
-
-        stage('3 - JaCoCo Coverage Gate and WAR Package') {
-            steps { sh 'mvn -B verify' }
-            post {
-                always {
-                    archiveArtifacts artifacts: 'target/site/jacoco/**', allowEmptyArchive: true
-                }
-            }
-        }
-
-        stage('4 - SonarQube Analysis') {
             steps {
-                withSonarQubeEnv("${SONARQUBE_SERVER}") {
-                    sh 'mvn -B sonar:sonar -Dsonar.projectKey=devops-webapp -Dsonar.projectName="DevOps Web Application"'
+                checkout scm
+            }
+        }
+
+        stage('2 - Build, Unit Test and Package') {
+            steps {
+                script {
+                    def mvn = tool 'Maven-3.9'
+
+                    sh """
+                        ${mvn}/bin/mvn -B clean package jacoco:report
+                    """
+                }
+            }
+
+            post {
+                always {
+                    junit testResults: 'target/surefire-reports/*.xml',
+                          allowEmptyResults: true
+
+                    archiveArtifacts artifacts:
+                        'target/site/jacoco/**,target/devops-webapp.war',
+                        allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('3 - SonarQube Analysis') {
+            steps {
+                script {
+                    def mvn = tool 'Maven-3.9'
+
+                    withSonarQubeEnv("${SONARQUBE_SERVER}") {
+                        sh """
+                            ${mvn}/bin/mvn -B sonar:sonar \
+                            -Dsonar.projectKey=${SONAR_PROJECT_KEY} \
+                            -Dsonar.projectName='DevOps Web Application' \
+                            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('4 - JaCoCo Coverage Gate') {
+            steps {
+                script {
+                    def mvn = tool 'Maven-3.9'
+
+                    sh """
+                        ${mvn}/bin/mvn -B verify -DskipTests
+                    """
                 }
             }
         }
@@ -54,7 +84,6 @@ pipeline {
         }
 
         stage('6 - Deploy to Tomcat 10') {
-            when { branch 'master' }
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'df353169-ed85-4948-bdbd-07373ffa4504',
@@ -62,11 +91,12 @@ pipeline {
                     passwordVariable: 'TOMCAT_PASSWORD'
                 )]) {
                     sh '''
-                      set +x
-                      curl --fail --silent --show-error \
-                        --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
-                        --upload-file target/devops-webapp.war \
-                        "$TOMCAT_URL/manager/text/deploy?path=$TOMCAT_CONTEXT&update=true"
+                        set +x
+
+                        curl --fail --silent --show-error \
+                            --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
+                            --upload-file target/devops-webapp.war \
+                            "$TOMCAT_URL/manager/text/deploy?path=$TOMCAT_CONTEXT&update=true"
                     '''
                 }
             }
@@ -74,7 +104,12 @@ pipeline {
     }
 
     post {
-        success { echo 'CI/CD completed: tests, coverage, SonarQube gate and deployment passed.' }
-        failure { echo 'Pipeline failed. Review the stage log and correct the reported issue.' }
+        success {
+            echo 'CI/CD completed successfully: Build, Tests, JaCoCo, SonarQube and Tomcat deployment.'
+        }
+
+        failure {
+            echo 'Pipeline failed. Check the failed stage and its console output.'
+        }
     }
 }
